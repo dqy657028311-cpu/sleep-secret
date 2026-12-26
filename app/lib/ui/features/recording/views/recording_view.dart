@@ -607,72 +607,75 @@ class _ScheduleCard extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              Expanded(
-                child: _TimeSlotButton(
-                  key: RecordingKeys.scheduleStartButton,
-                  label: l10n.scheduleStartLabel,
-                  timeText: schedule.formattedStart,
-                  active: schedule.enabled,
-                  onTap: () => _pickTime(
-                    context,
-                    initialMinutes: schedule.startMinutes,
-                    isStart: true,
+          // 未开启定时时收起子项，保证首屏同时完整露出录音按钮与使用说明
+          if (schedule.enabled) ...[
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Expanded(
+                  child: _TimeSlotButton(
+                    key: RecordingKeys.scheduleStartButton,
+                    label: l10n.scheduleStartLabel,
+                    timeText: schedule.formattedStart,
+                    active: true,
+                    onTap: () => _pickTime(
+                      context,
+                      initialMinutes: schedule.startMinutes,
+                      isStart: true,
+                    ),
                   ),
                 ),
+                const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 10),
+                  child: Icon(
+                    Icons.arrow_forward,
+                    size: 16,
+                    color: AppColors.textDim,
+                  ),
+                ),
+                Expanded(
+                  child: _TimeSlotButton(
+                    key: RecordingKeys.scheduleEndButton,
+                    label: l10n.scheduleEndLabel,
+                    timeText: schedule.formattedEnd,
+                    active: true,
+                    onTap: () => _pickTime(
+                      context,
+                      initialMinutes: schedule.endMinutes,
+                      isStart: false,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(
+              spanText,
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: AppColors.accent,
               ),
-              const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 10),
-                child: Icon(
-                  Icons.arrow_forward,
-                  size: 16,
+            ),
+            const SizedBox(height: 8),
+            const Divider(height: 1),
+            SwitchListTile(
+              key: RecordingKeys.scheduleRepeatSwitch,
+              contentPadding: EdgeInsets.zero,
+              value: schedule.repeatDaily,
+              onChanged: (repeat) => viewModel.setScheduleRepeatDaily(repeat),
+              title: Text(
+                l10n.scheduleRepeatTitle,
+                style: theme.textTheme.bodyMedium,
+              ),
+              subtitle: Text(
+                schedule.repeatDaily
+                    ? l10n.scheduleRepeatOnSubtitle
+                    : l10n.scheduleRepeatOffSubtitle,
+                style: theme.textTheme.labelSmall?.copyWith(
                   color: AppColors.textDim,
                 ),
               ),
-              Expanded(
-                child: _TimeSlotButton(
-                  key: RecordingKeys.scheduleEndButton,
-                  label: l10n.scheduleEndLabel,
-                  timeText: schedule.formattedEnd,
-                  active: schedule.enabled,
-                  onTap: () => _pickTime(
-                    context,
-                    initialMinutes: schedule.endMinutes,
-                    isStart: false,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Text(
-            spanText,
-            style: theme.textTheme.labelSmall?.copyWith(
-              color: schedule.enabled ? AppColors.accent : AppColors.textDim,
             ),
-          ),
-          const SizedBox(height: 8),
-          const Divider(height: 1),
-          SwitchListTile(
-            key: RecordingKeys.scheduleRepeatSwitch,
-            contentPadding: EdgeInsets.zero,
-            value: schedule.repeatDaily,
-            onChanged: (repeat) => viewModel.setScheduleRepeatDaily(repeat),
-            title: Text(
-              l10n.scheduleRepeatTitle,
-              style: theme.textTheme.bodyMedium,
-            ),
-            subtitle: Text(
-              schedule.repeatDaily
-                  ? l10n.scheduleRepeatOnSubtitle
-                  : l10n.scheduleRepeatOffSubtitle,
-              style: theme.textTheme.labelSmall?.copyWith(
-                color: AppColors.textDim,
-              ),
-            ),
-          ),
+          ],
         ],
       ),
     );

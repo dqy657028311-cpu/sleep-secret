@@ -165,34 +165,6 @@ class _TrendCardState extends State<TrendCard> {
     final allPoints = buildTrend(widget.sessions, maxNights: null);
     if (allPoints.isEmpty) return const SizedBox.shrink();
 
-    // 全部历史只有唯一一晚时，沿用简洁单晚提示。
-    if (allPoints.length == 1 && _preset == TrendRangePreset.lastMonth) {
-      final range = _effectiveRange();
-      final inDefault = buildTrend(
-        widget.sessions,
-        maxNights: null,
-        startDate: range?.start,
-        endDate: range?.end,
-      );
-      if (inDefault.length == 1) {
-        return SectionCard(
-          title: l10n.trendTitle,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _buildFilterBar(context, allPoints, range),
-              const SizedBox(height: 12),
-              Text(
-                l10n.trendSingleNight,
-                style: theme.textTheme.bodySmall
-                    ?.copyWith(color: AppColors.textDim),
-              ),
-            ],
-          ),
-        );
-      }
-    }
-
     final range = _effectiveRange();
     final points = buildTrend(
       widget.sessions,

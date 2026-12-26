@@ -122,7 +122,9 @@ class RecordingRepository implements RecordingController {
   Timer? _scheduleTimer;
   Timer? _scheduleWatchdog;
   bool _standbyForegroundActive = false;
+  String? _lastStandbyNotificationText;
   bool _checkingSchedule = false;
+  bool _disposed = false;
 
   bool _settingsLoaded = false;
 
@@ -180,6 +182,7 @@ class RecordingRepository implements RecordingController {
       _backlog = 0;
       _maxBacklog = 0;
       _standbyForegroundActive = false;
+      _lastStandbyNotificationText = null;
 
       if (!fromSchedule && _schedule.enabled) {
         final w = _schedule.currentOrNextWindow(actualStart);
@@ -353,6 +356,7 @@ class RecordingRepository implements RecordingController {
       // 同上。
     }
     _standbyForegroundActive = false;
+    _lastStandbyNotificationText = null;
   }
 
   @override
@@ -512,6 +516,7 @@ class RecordingRepository implements RecordingController {
 
     // 在用户打开开关的当下立刻申请麦克风和通知权限，避免深夜到点后
     // 因缺少运行时授权而无法在后台开启麦克风。
+    var notificationsOk = true;
     if (sanitized.enabled && !_state.isRecording) {
       final granted = await ensurePermission();
       if (!granted) {
@@ -525,7 +530,8 @@ class RecordingRepository implements RecordingController {
         ));
         return;
       }
-      await _foregroundService.ensureNotificationPermission();
+      notificationsOk =
+          await _foregroundService.ensureNotificationPermission();
     }
 
     await _persistSchedule(sanitized);
@@ -537,16 +543,21 @@ class RecordingRepository implements RecordingController {
       _cancelScheduleTimers();
       if (!_state.isRecording && _standbyForegroundActive) {
         _standbyForegroundActive = false;
+        _lastStandbyNotificationText = null;
         try {
           await _foregroundService.stop();
         } catch (_) {}
       }
-      _emit(_state);
+      _emit(_state.copyWith(clearWarning: !_state.isRecording));
       return;
     }
 
     await checkSchedule();
-    _emit(_state);
+    _emit(_state.copyWith(
+      clearError: true,
+      warning: notificationsOk ? null : RecordingWarningKind.notificationsDenied,
+      clearWarning: notificationsOk,
+    ));
   }
 
   Future<void> _persistSchedule(RecordingSchedule value) async {
@@ -567,7 +578,7 @@ class RecordingRepository implements RecordingController {
   ///
   /// 公开此方法便于在可控时钟（`_clock`）的单元测试中推进时间并确定性触发。
   Future<void> checkSchedule() async {
-    if (_checkingSchedule) return;
+    if (_checkingSchedule || _disposed) return;
     _checkingSchedule = true;
     try {
       await _ensureSettingsLoaded();
@@ -631,18 +642,23 @@ class RecordingRepository implements RecordingController {
   }
 
   Future<void> _enterStandbyIfNeeded() async {
-    if (_state.isRecording || _standbyForegroundActive || !_schedule.enabled) {
+    if (_disposed || _state.isRecording || !_schedule.enabled) {
+      return;
+    }
+    final nextText = appStrings.notificationScheduleArmedText(
+      _schedule.formattedStart,
+      _schedule.formattedEnd,
+    );
+    if (_standbyForegroundActive && _lastStandbyNotificationText == nextText) {
       return;
     }
     try {
       await _foregroundService.start(
         title: appStrings.notificationScheduleArmedTitle,
-        text: appStrings.notificationScheduleArmedText(
-          _schedule.formattedStart,
-          _schedule.formattedEnd,
-        ),
+        text: nextText,
       );
       _standbyForegroundActive = true;
+      _lastStandbyNotificationText = nextText;
     } catch (_) {
       // 保活服务启动异常时不阻断定时逻辑，仍依靠进程内定时器触发。
     }
@@ -664,6 +680,7 @@ class RecordingRepository implements RecordingController {
   }
 
   void _armTimerUntil(DateTime now, DateTime target) {
+    if (_disposed) return;
     _scheduleTimer?.cancel();
     final delay = target.difference(now);
     final effectiveDelay =
@@ -825,6 +842,7 @@ class RecordingRepository implements RecordingController {
 
   @override
   Future<void> dispose() async {
+    _disposed = true;
     _cancelScheduleTimers();
     await _teardown();
     await _stateController.close();
