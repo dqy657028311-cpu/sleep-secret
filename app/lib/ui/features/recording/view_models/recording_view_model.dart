@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import '../../../../domain/models/recording_schedule.dart';
 import '../../../../domain/models/recording_session.dart';
 import '../../../../domain/models/recording_state.dart';
 import '../../../../domain/repositories/recording_controller.dart';
@@ -15,7 +16,12 @@ class RecordingViewModel extends ChangeNotifier {
       : _controller = controller,
         _state = controller.state {
     _subscription = _controller.states.listen((s) {
+      final wasRecording = _state.isRecording;
       _state = s;
+      // 定时区间到点自动结束录音时未经过 toggle()，补拉一次列表使报告页同步更新。
+      if (wasRecording && !s.isRecording && !_busy) {
+        unawaited(loadSessions());
+      }
       notifyListeners();
     });
   }
@@ -143,6 +149,37 @@ class RecordingViewModel extends ChangeNotifier {
     await _controller.setVadThresholdDb(db);
     notifyListeners();
   }
+
+  /// 按时间区间自动监测打鼾的配置。
+  RecordingSchedule get schedule => _controller.schedule;
+
+  /// 当前录音是否由定时区间控制并在结束时间自动停止。
+  bool get isScheduledWindowActive => _controller.isScheduledWindowActive;
+
+  /// 冷启动加载持久化的设置与定时监测状态。
+  Future<void> initialize() async {
+    await _controller.initializeSchedule();
+    notifyListeners();
+  }
+
+  Future<void> setSchedule(RecordingSchedule next) async {
+    await _controller.setSchedule(next);
+    notifyListeners();
+  }
+
+  Future<void> setScheduleEnabled(bool enabled) =>
+      setSchedule(schedule.copyWith(enabled: enabled));
+
+  Future<void> setScheduleRepeatDaily(bool repeatDaily) =>
+      setSchedule(schedule.copyWith(repeatDaily: repeatDaily));
+
+  Future<void> setScheduleTimes({int? startMinutes, int? endMinutes}) =>
+      setSchedule(
+        schedule.copyWith(
+          startMinutes: startMinutes,
+          endMinutes: endMinutes,
+        ),
+      );
 
   Future<void> deleteSession(int id) async {
     await _controller.deleteSession(id);

@@ -317,10 +317,16 @@ class _TrendPainter extends CustomPainter {
     final lastIdx = values.length - 1;
     final maxIdx = values.indexOf(values.reduce((a, b) => a > b ? a : b));
 
+    final intermediateRadius = values.length > 45
+        ? 2.0
+        : values.length > 25
+            ? 2.8
+            : 3.5;
+
     for (var i = 0; i < values.length; i++) {
       final c = Offset(xAt(i), yAt(values[i]));
       final labelled = i == lastIdx || i == maxIdx;
-      final r = labelled ? ChartMetrics.markerSize / 2 : 3.5;
+      final r = labelled ? ChartMetrics.markerSize / 2 : intermediateRadius;
 
       // 用表面色描一圈，避免点跟线糊在一起
       canvas.drawCircle(c, r + 1.5, Paint()..color = AppColors.surface);

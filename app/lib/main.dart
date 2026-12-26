@@ -179,6 +179,7 @@ class _SleepSecretAppState extends State<SleepSecretApp> {
     unawaited(_localeRepository.load());
 
     _recordingViewModel = RecordingViewModel(controller: _recordingRepository);
+    unawaited(_recordingViewModel.initialize());
     _archiveViewModel = ArchiveViewModel(
       controller: _archiveRepository,
       webDavSettings: webDavSettings,

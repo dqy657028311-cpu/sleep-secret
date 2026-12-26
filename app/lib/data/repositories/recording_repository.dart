@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import '../../domain/analysis/analysis_config.dart';
 import '../../domain/analysis/decibel.dart';
 import '../../domain/analysis/night_analysis_engine.dart';
+import '../../domain/models/recording_schedule.dart';
 import '../../domain/models/recording_session.dart';
 import '../../domain/models/recording_state.dart';
 import '../../domain/models/sound_event.dart';
@@ -81,6 +82,10 @@ class RecordingRepository implements RecordingController {
   static const String _kVadThresholdDb = 'vad_threshold_db';
   static const String _kSnoreThresholdPercent = 'snore_threshold_percent';
   static const String _kAmbientThresholdPercent = 'ambient_threshold_percent';
+  static const String _kScheduleEnabled = 'schedule_enabled';
+  static const String _kScheduleStartMinutes = 'schedule_start_minutes';
+  static const String _kScheduleEndMinutes = 'schedule_end_minutes';
+  static const String _kScheduleRepeatDaily = 'schedule_repeat_daily';
 
   /// 通知权限被拒时给用户看的话。
   ///
@@ -111,6 +116,14 @@ class RecordingRepository implements RecordingController {
   int _snoreThresholdPercent = kSnoreThresholdPercentDefault;
   int _ambientThresholdPercent = 0;
 
+  RecordingSchedule _schedule = const RecordingSchedule();
+  ScheduleWindow? _activeScheduledWindow;
+  DateTime? _dismissedWindowStart;
+  Timer? _scheduleTimer;
+  Timer? _scheduleWatchdog;
+  bool _standbyForegroundActive = false;
+  bool _checkingSchedule = false;
+
   bool _settingsLoaded = false;
 
   /// 录音期间观察到的最大积压。非零且很大意味着设备跑不动这套配置，
@@ -132,7 +145,9 @@ class RecordingRepository implements RecordingController {
   Future<bool> ensurePermission() => _capture.hasPermission(request: true);
 
   @override
-  Future<void> start() async {
+  Future<void> start() => _startInternal(fromSchedule: false);
+
+  Future<void> _startInternal({required bool fromSchedule}) async {
     if (_state.isRecording) return;
 
     final granted = await ensurePermission();
@@ -164,6 +179,14 @@ class RecordingRepository implements RecordingController {
       _engine.start(actualStart);
       _backlog = 0;
       _maxBacklog = 0;
+      _standbyForegroundActive = false;
+
+      if (!fromSchedule && _schedule.enabled) {
+        final w = _schedule.currentOrNextWindow(actualStart);
+        if (w != null && w.contains(actualStart)) {
+          _activeScheduledWindow = w;
+        }
+      }
 
       await _foregroundService.start(
         title: appStrings.notificationRecordingTitle,
@@ -188,7 +211,12 @@ class RecordingRepository implements RecordingController {
         warning: notificationsOk ? null : RecordingWarningKind.notificationsDenied,
         clearWarning: notificationsOk,
       ));
+
+      if (_schedule.enabled) {
+        _armNextScheduleTimer(_clock());
+      }
     } catch (e) {
+      _activeScheduledWindow = null;
       await _teardown();
       _emit(_state.copyWith(
           isRecording: false,
@@ -215,9 +243,10 @@ class RecordingRepository implements RecordingController {
 
   void _publish() {
     if (!_state.isRecording) return;
+    final now = _clock();
     final started = _startedAt;
     _emit(_state.copyWith(
-      elapsed: started == null ? Duration.zero : _clock().difference(started),
+      elapsed: started == null ? Duration.zero : now.difference(started),
       windowsProcessed: _engine.windowsProcessed,
       windowsInferred: _engine.windowsInferred,
       eventCount: _engine.events.length,
@@ -227,14 +256,44 @@ class RecordingRepository implements RecordingController {
       peakLevel: _engine.peakRms,
       vadThreshold: _engine.vadThreshold,
     ));
+
+    final scheduledWindow = _activeScheduledWindow;
+    if (_schedule.enabled &&
+        scheduledWindow != null &&
+        !now.isBefore(scheduledWindow.end)) {
+      unawaited(checkSchedule());
+    }
   }
 
   @override
-  Future<RecordingSession?> stop() async {
+  Future<RecordingSession?> stop() => _stopInternal(fromSchedule: false);
+
+  Future<RecordingSession?> _stopInternal({required bool fromSchedule}) async {
     if (!_state.isRecording) return null;
 
     final endedAt = _clock();
     final startedAt = _startedAt ?? endedAt;
+
+    if (!fromSchedule && _schedule.enabled) {
+      final activeWindow =
+          _activeScheduledWindow ?? _schedule.currentOrNextWindow(endedAt);
+      _activeScheduledWindow = null;
+      if (activeWindow != null && activeWindow.contains(endedAt)) {
+        if (_schedule.repeatDaily) {
+          // 用户在当前定时区间内提前手动点结束：跳过今晚剩余时段，避免被立刻重新拉起。
+          _dismissedWindowStart = activeWindow.start;
+        } else {
+          // 单次定时区间内已被手动结束：视为本次单次监测完成，自动关闭定时开关。
+          _schedule = _schedule.copyWith(enabled: false);
+          _cancelScheduleTimers();
+          await _database.open();
+          await _database.writeBoolSetting(_kScheduleEnabled, false);
+        }
+      }
+    } else {
+      _activeScheduledWindow = null;
+    }
+
     await _teardown();
 
     final outcome = await _engine.finish();
@@ -249,6 +308,12 @@ class RecordingRepository implements RecordingController {
     final export = _autoExport;
     if (export != null && saved.isFinished) {
       unawaited(export(saved));
+    }
+
+    // 每日重复监测仍开着时，切回待命保活并预约下一轮区间开始。
+    if (_schedule.enabled && _schedule.isValidRange) {
+      await _enterStandbyIfNeeded();
+      _armNextScheduleTimer(_clock());
     }
 
     _emit(_state.copyWith(
@@ -287,6 +352,7 @@ class RecordingRepository implements RecordingController {
     } catch (_) {
       // 同上。
     }
+    _standbyForegroundActive = false;
   }
 
   @override
@@ -418,6 +484,206 @@ class RecordingRepository implements RecordingController {
     _ambientThresholdPercent = clamped;
   }
 
+  @override
+  RecordingSchedule get schedule => _schedule;
+
+  @override
+  bool get isScheduledWindowActive =>
+      _schedule.enabled && _state.isRecording && _activeScheduledWindow != null;
+
+  @override
+  Future<void> initializeSchedule() async {
+    await _ensureSettingsLoaded();
+    if (_schedule.enabled) {
+      await checkSchedule();
+    }
+  }
+
+  @override
+  Future<void> setSchedule(RecordingSchedule next) async {
+    await _ensureSettingsLoaded();
+    final sanitized = next.copyWith(
+      startMinutes: next.startMinutes.clamp(0, 1439),
+      endMinutes: next.endMinutes.clamp(0, 1439),
+    );
+    if (sanitized.enabled && !sanitized.isValidRange) {
+      return;
+    }
+
+    // 在用户打开开关的当下立刻申请麦克风和通知权限，避免深夜到点后
+    // 因缺少运行时授权而无法在后台开启麦克风。
+    if (sanitized.enabled && !_state.isRecording) {
+      final granted = await ensurePermission();
+      if (!granted) {
+        final disabled = sanitized.copyWith(enabled: false);
+        await _persistSchedule(disabled);
+        _schedule = disabled;
+        _cancelScheduleTimers();
+        _emit(_state.copyWith(
+          isRecording: false,
+          error: const RecordingError(RecordingErrorKind.micDenied),
+        ));
+        return;
+      }
+      await _foregroundService.ensureNotificationPermission();
+    }
+
+    await _persistSchedule(sanitized);
+    _schedule = sanitized;
+    _dismissedWindowStart = null;
+
+    if (!sanitized.enabled) {
+      _activeScheduledWindow = null;
+      _cancelScheduleTimers();
+      if (!_state.isRecording && _standbyForegroundActive) {
+        _standbyForegroundActive = false;
+        try {
+          await _foregroundService.stop();
+        } catch (_) {}
+      }
+      _emit(_state);
+      return;
+    }
+
+    await checkSchedule();
+    _emit(_state);
+  }
+
+  Future<void> _persistSchedule(RecordingSchedule value) async {
+    await _database.open();
+    await _database.writeBoolSetting(_kScheduleEnabled, value.enabled);
+    await _database.writeStringSetting(
+      _kScheduleStartMinutes,
+      '${value.startMinutes}',
+    );
+    await _database.writeStringSetting(
+      _kScheduleEndMinutes,
+      '${value.endMinutes}',
+    );
+    await _database.writeBoolSetting(_kScheduleRepeatDaily, value.repeatDaily);
+  }
+
+  /// 检查当前时刻是否命中定时开始或定时结束，并安排下一次边界唤醒。
+  ///
+  /// 公开此方法便于在可控时钟（`_clock`）的单元测试中推进时间并确定性触发。
+  Future<void> checkSchedule() async {
+    if (_checkingSchedule) return;
+    _checkingSchedule = true;
+    try {
+      await _ensureSettingsLoaded();
+      if (!_schedule.enabled || !_schedule.isValidRange) {
+        _cancelScheduleTimers();
+        return;
+      }
+
+      final now = _clock();
+
+      if (_state.isRecording) {
+        final active = _activeScheduledWindow;
+        if (active != null && !now.isBefore(active.end)) {
+          final oneShot = !_schedule.repeatDaily;
+          _activeScheduledWindow = null;
+          if (oneShot) {
+            _schedule = _schedule.copyWith(enabled: false);
+            _cancelScheduleTimers();
+            await _database.open();
+            await _database.writeBoolSetting(_kScheduleEnabled, false);
+          }
+          await _stopInternal(fromSchedule: true);
+          return;
+        }
+
+        if (active == null) {
+          final candidate = _schedule.currentOrNextWindow(now);
+          if (candidate != null && candidate.contains(now)) {
+            _activeScheduledWindow = candidate;
+          }
+        }
+        _armNextScheduleTimer(now);
+        return;
+      }
+
+      final window = _schedule.currentOrNextWindow(now);
+      if (window == null) return;
+
+      if (window.contains(now)) {
+        if (_dismissedWindowStart == window.start) {
+          await _enterStandbyIfNeeded();
+          _armTimerUntil(now, window.end);
+          return;
+        }
+        _activeScheduledWindow = window;
+        await _startInternal(fromSchedule: true);
+        if (!_state.isRecording) {
+          _activeScheduledWindow = null;
+          _armTimerUntil(now, window.end);
+        }
+        return;
+      }
+
+      // 尚未到达开始时间：启动待命前台保活（Android 14+ 不允许从纯后台直接拉起
+      // microphone 型前台服务，提前在前台挂起服务才能保证深夜熄屏后顺利开录）。
+      await _enterStandbyIfNeeded();
+      _armTimerUntil(now, window.start);
+    } finally {
+      _checkingSchedule = false;
+    }
+  }
+
+  Future<void> _enterStandbyIfNeeded() async {
+    if (_state.isRecording || _standbyForegroundActive || !_schedule.enabled) {
+      return;
+    }
+    try {
+      await _foregroundService.start(
+        title: appStrings.notificationScheduleArmedTitle,
+        text: appStrings.notificationScheduleArmedText(
+          _schedule.formattedStart,
+          _schedule.formattedEnd,
+        ),
+      );
+      _standbyForegroundActive = true;
+    } catch (_) {
+      // 保活服务启动异常时不阻断定时逻辑，仍依靠进程内定时器触发。
+    }
+  }
+
+  void _armNextScheduleTimer(DateTime now) {
+    if (!_schedule.enabled || !_schedule.isValidRange) {
+      _cancelScheduleTimers();
+      return;
+    }
+    if (_state.isRecording && _activeScheduledWindow != null) {
+      _armTimerUntil(now, _activeScheduledWindow!.end);
+      return;
+    }
+    final next = _schedule.currentOrNextWindow(now);
+    if (next == null) return;
+    final target = next.contains(now) ? next.end : next.start;
+    _armTimerUntil(now, target);
+  }
+
+  void _armTimerUntil(DateTime now, DateTime target) {
+    _scheduleTimer?.cancel();
+    final delay = target.difference(now);
+    final effectiveDelay =
+        delay.isNegative ? const Duration(milliseconds: 50) : delay;
+    _scheduleTimer = Timer(effectiveDelay, () {
+      unawaited(checkSchedule());
+    });
+    _scheduleWatchdog ??= Timer.periodic(
+      const Duration(seconds: 20),
+      (_) => unawaited(checkSchedule()),
+    );
+  }
+
+  void _cancelScheduleTimers() {
+    _scheduleTimer?.cancel();
+    _scheduleTimer = null;
+    _scheduleWatchdog?.cancel();
+    _scheduleWatchdog = null;
+  }
+
   /// 读一次设置。放在 start() 里做，避免构造时就碰数据库。
   Future<void> _ensureSettingsLoaded() async {
     if (_settingsLoaded) return;
@@ -467,6 +733,27 @@ class RecordingRepository implements RecordingController {
     _ambientThresholdPercent =
         (int.tryParse(storedAmbient ?? '') ?? 0)
             .clamp(kSnoreThresholdPercentMin, kSnoreThresholdPercentMax);
+
+    final scheduleEnabled =
+        await _database.readBoolSetting(_kScheduleEnabled, fallback: false);
+    final storedStart =
+        await _database.readStringSetting(_kScheduleStartMinutes);
+    final storedEnd =
+        await _database.readStringSetting(_kScheduleEndMinutes);
+    final repeatDaily =
+        await _database.readBoolSetting(_kScheduleRepeatDaily, fallback: true);
+    final startMin = (int.tryParse(storedStart ?? '') ??
+            RecordingSchedule.defaultStartMinutes)
+        .clamp(0, 1439);
+    final endMin =
+        (int.tryParse(storedEnd ?? '') ?? RecordingSchedule.defaultEndMinutes)
+            .clamp(0, 1439);
+    _schedule = RecordingSchedule(
+      enabled: scheduleEnabled && startMin != endMin,
+      startMinutes: startMin,
+      endMinutes: endMin,
+      repeatDaily: repeatDaily,
+    );
   }
 
   @override
@@ -538,6 +825,7 @@ class RecordingRepository implements RecordingController {
 
   @override
   Future<void> dispose() async {
+    _cancelScheduleTimers();
     await _teardown();
     await _stateController.close();
     await _database.close();

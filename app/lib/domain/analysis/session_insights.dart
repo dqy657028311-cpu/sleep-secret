@@ -154,19 +154,54 @@ class TrendPoint {
   final double score;
 }
 
-/// 取出最近若干晚的评分趋势，按时间从旧到新。
+/// 按自然日区间（含起止当天）筛选会话。
+///
+/// [startDate] 取当天 `00:00:00` 为下界（含），[endDate] 取次日 `00:00:00`
+/// 为上界（不含），确保 23:00 入睡或凌晨入睡的整晚记录都能按自然日完整归入区间。
+List<RecordingSession> filterSessionsByDateRange(
+  List<RecordingSession> sessions, {
+  DateTime? startDate,
+  DateTime? endDate,
+}) {
+  final startBound = startDate == null
+      ? null
+      : DateTime(startDate.year, startDate.month, startDate.day);
+  final endExclusive = endDate == null
+      ? null
+      : DateTime(endDate.year, endDate.month, endDate.day + 1);
+
+  return [
+    for (final s in sessions)
+      if ((startBound == null || !s.startedAt.isBefore(startBound)) &&
+          (endExclusive == null || s.startedAt.isBefore(endExclusive)))
+        s,
+  ];
+}
+
+/// 取出指定日期区间或最近若干晚的评分趋势，按时间从旧到新。
 ///
 /// 拿不到评分的会话（分析时长不足 90 分钟）会被跳过——把它们画成 0 分
-/// 比缺一个点更误导。
+/// 比缺一个点更误导。[maxNights] 为 null 时不截断条数（用于按日期区间筛选）。
 List<TrendPoint> buildTrend(
   List<RecordingSession> sessions, {
-  int maxNights = 14,
+  int? maxNights = 14,
+  DateTime? startDate,
+  DateTime? endDate,
 }) {
-  final usable = sessions.where((s) => scoreSession(s) != null).toList()
+  final filtered = (startDate != null || endDate != null)
+      ? filterSessionsByDateRange(
+          sessions,
+          startDate: startDate,
+          endDate: endDate,
+        )
+      : sessions;
+
+  final usable = filtered.where((s) => scoreSession(s) != null).toList()
     ..sort((a, b) => a.startedAt.compareTo(b.startedAt));
 
-  final tail =
-      usable.length > maxNights ? usable.sublist(usable.length - maxNights) : usable;
+  final tail = (maxNights != null && usable.length > maxNights)
+      ? usable.sublist(usable.length - maxNights)
+      : usable;
 
   return [
     for (final s in tail)
