@@ -1,6 +1,6 @@
 {
   "@@locale": "en",
-  "appTitle": "Sleep Secret",
+  "appTitle": "PandaSleepMon",
   "tabSleep": "Sleep",
   "tabReport": "Reports",
   "tabAbout": "About",
@@ -133,7 +133,7 @@
   "notificationChannelDescription": "Keeps running while recording overnight",
   "notificationRecordingTitle": "Recording",
   "notificationRecordingText": "Listening to the night",
-  "recordingWarningNotificationsDenied": "Notification permission was denied, so there'll be no ongoing notification while recording. Recording itself is unaffected, but the system is more likely to kill the app when it needs memory. Allow notifications in Settings → Apps → Sleep Secret → Notifications, and set the battery policy to unrestricted.",
+  "recordingWarningNotificationsDenied": "Notification permission was denied, so there'll be no ongoing notification while recording. Recording itself is unaffected, but the system is more likely to kill the app when it needs memory. Allow notifications in Settings → Apps → PandaSleepMon → Notifications, and set the battery policy to unrestricted.",
   "recordingErrorMicDenied": "Microphone permission denied — can't record",
   "recordingErrorStreamFailed": "Audio stream failed: {detail}",
   "recordingErrorStartFailed": "Couldn't start recording: {detail}",

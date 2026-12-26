@@ -1,6 +1,6 @@
 {
   "@@locale": "zh",
-  "appTitle": "Sleep Secret",
+  "appTitle": "PandaSleepMon",
   "tabSleep": "睡眠",
   "tabReport": "报告",
   "tabAbout": "关于",
@@ -321,7 +321,7 @@
   "notificationChannelDescription": "整夜录音期间保持运行",
   "notificationRecordingTitle": "睡眠录音中",
   "notificationRecordingText": "正在记录整夜声音",
-  "recordingWarningNotificationsDenied": "通知权限被拒绝，录音期间不会显示常驻通知。录音本身不受影响，但系统在后台清理时更容易把它一并杀掉。建议到「设置 → 应用 → Sleep Secret → 通知」里允许通知，并把省电策略改成「无限制」。",
+  "recordingWarningNotificationsDenied": "通知权限被拒绝，录音期间不会显示常驻通知。录音本身不受影响，但系统在后台清理时更容易把它一并杀掉。建议到「设置 → 应用 → PandaSleepMon → 通知」里允许通知，并把省电策略改成「无限制」。",
   "recordingErrorMicDenied": "未获得麦克风权限，无法录音",
   "recordingErrorStreamFailed": "录音流出错：{detail}",
   "@recordingErrorStreamFailed": {

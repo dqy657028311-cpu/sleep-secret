@@ -32,7 +32,7 @@
         tools:node="remove" />
 
     <application
-        android:label="Sleep Secret"
+        android:label="PandaSleepMon"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity

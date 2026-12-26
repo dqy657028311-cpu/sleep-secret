@@ -1,6 +1,6 @@
 {
   "@@locale": "ko",
-  "appTitle": "Sleep Secret",
+  "appTitle": "PandaSleepMon",
   "tabSleep": "수면",
   "tabReport": "리포트",
   "tabAbout": "정보",
@@ -133,7 +133,7 @@
   "notificationChannelDescription": "밤새 녹음하는 동안 계속 동작합니다",
   "notificationRecordingTitle": "수면 녹음 중",
   "notificationRecordingText": "밤새 소리를 기록하고 있습니다",
-  "recordingWarningNotificationsDenied": "알림 권한이 거부되어 녹음 중 상시 알림이 표시되지 않습니다. 녹음 자체는 계속되지만, 시스템이 메모리를 확보할 때 더 쉽게 종료될 수 있습니다. ‘설정 → 앱 → Sleep Secret → 알림’에서 알림을 허용하고 배터리 절약을 ‘제한 없음’으로 바꾸세요.",
+  "recordingWarningNotificationsDenied": "알림 권한이 거부되어 녹음 중 상시 알림이 표시되지 않습니다. 녹음 자체는 계속되지만, 시스템이 메모리를 확보할 때 더 쉽게 종료될 수 있습니다. ‘설정 → 앱 → PandaSleepMon → 알림’에서 알림을 허용하고 배터리 절약을 ‘제한 없음’으로 바꾸세요.",
   "recordingErrorMicDenied": "마이크 권한이 없어 녹음할 수 없습니다",
   "recordingErrorStreamFailed": "오디오 스트림 오류: {detail}",
   "recordingErrorStartFailed": "녹음을 시작하지 못했습니다: {detail}",

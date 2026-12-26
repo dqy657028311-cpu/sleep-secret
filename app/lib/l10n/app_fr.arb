@@ -1,6 +1,6 @@
 {
   "@@locale": "fr",
-  "appTitle": "Sleep Secret",
+  "appTitle": "PandaSleepMon",
   "tabSleep": "Sommeil",
   "tabReport": "Rapports",
   "tabAbout": "À propos",
@@ -133,7 +133,7 @@
   "notificationChannelDescription": "Reste active pendant l'enregistrement nocturne",
   "notificationRecordingTitle": "Enregistrement du sommeil",
   "notificationRecordingText": "Enregistre les sons de la nuit",
-  "recordingWarningNotificationsDenied": "Autorisation de notifications refusée ; la notification permanente n'apparaîtra pas pendant l'enregistrement. L'enregistrement n'est pas affecté, mais le système pourra plus facilement l'arrêter en libérant de la mémoire. Autorisez les notifications dans « Paramètres → Applications → Sleep Secret → Notifications » et réglez l'économie de batterie sur « Sans restriction ».",
+  "recordingWarningNotificationsDenied": "Autorisation de notifications refusée ; la notification permanente n'apparaîtra pas pendant l'enregistrement. L'enregistrement n'est pas affecté, mais le système pourra plus facilement l'arrêter en libérant de la mémoire. Autorisez les notifications dans « Paramètres → Applications → PandaSleepMon → Notifications » et réglez l'économie de batterie sur « Sans restriction ».",
   "recordingErrorMicDenied": "Sans autorisation micro, impossible d'enregistrer",
   "recordingErrorStreamFailed": "Erreur du flux audio : {detail}",
   "recordingErrorStartFailed": "Échec du démarrage de l'enregistrement : {detail}",

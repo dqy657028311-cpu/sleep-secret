@@ -1,6 +1,6 @@
 {
   "@@locale": "ja",
-  "appTitle": "Sleep Secret",
+  "appTitle": "PandaSleepMon",
   "tabSleep": "睡眠",
   "tabReport": "レポート",
   "tabAbout": "このアプリ",
@@ -133,7 +133,7 @@
   "notificationChannelDescription": "夜間の録音中は動作し続けます",
   "notificationRecordingTitle": "睡眠を録音中",
   "notificationRecordingText": "一晩の音を記録しています",
-  "recordingWarningNotificationsDenied": "通知の権限が拒否されたため、録音中に常駐通知が表示されません。録音自体は続きますが、システムがメモリを解放する際に終了されやすくなります。「設定 → アプリ → Sleep Secret → 通知」で通知を許可し、省電力設定を「制限なし」にしてください。",
+  "recordingWarningNotificationsDenied": "通知の権限が拒否されたため、録音中に常駐通知が表示されません。録音自体は続きますが、システムがメモリを解放する際に終了されやすくなります。「設定 → アプリ → PandaSleepMon → 通知」で通知を許可し、省電力設定を「制限なし」にしてください。",
   "recordingErrorMicDenied": "マイクの権限がないため録音できません",
   "recordingErrorStreamFailed": "音声ストリームのエラー：{detail}",
   "recordingErrorStartFailed": "録音を開始できませんでした：{detail}",

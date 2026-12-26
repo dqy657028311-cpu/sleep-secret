@@ -1,6 +1,6 @@
 {
   "@@locale": "de",
-  "appTitle": "Sleep Secret",
+  "appTitle": "PandaSleepMon",
   "tabSleep": "Schlaf",
   "tabReport": "Berichte",
   "tabAbout": "Über",
@@ -133,7 +133,7 @@
   "notificationChannelDescription": "Bleibt während der nächtlichen Aufnahme aktiv",
   "notificationRecordingTitle": "Schlafaufnahme läuft",
   "notificationRecordingText": "Zeichnet die Geräusche der Nacht auf",
-  "recordingWarningNotificationsDenied": "Benachrichtigungsberechtigung verweigert; die dauerhafte Benachrichtigung erscheint während der Aufnahme nicht. Die Aufnahme selbst ist nicht betroffen, aber das System beendet sie beim Freigeben von Speicher leichter. Erlaube Benachrichtigungen unter „Einstellungen → Apps → Sleep Secret → Benachrichtigungen“ und stelle den Akkusparmodus auf „Keine Einschränkung“.",
+  "recordingWarningNotificationsDenied": "Benachrichtigungsberechtigung verweigert; die dauerhafte Benachrichtigung erscheint während der Aufnahme nicht. Die Aufnahme selbst ist nicht betroffen, aber das System beendet sie beim Freigeben von Speicher leichter. Erlaube Benachrichtigungen unter „Einstellungen → Apps → PandaSleepMon → Benachrichtigungen“ und stelle den Akkusparmodus auf „Keine Einschränkung“.",
   "recordingErrorMicDenied": "Ohne Mikrofonberechtigung kann nicht aufgenommen werden",
   "recordingErrorStreamFailed": "Fehler im Audiostream: {detail}",
   "recordingErrorStartFailed": "Aufnahme konnte nicht gestartet werden: {detail}",

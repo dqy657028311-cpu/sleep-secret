@@ -1,6 +1,6 @@
 {
   "@@locale": "vi",
-  "appTitle": "Sleep Secret",
+  "appTitle": "PandaSleepMon",
   "tabSleep": "Giấc ngủ",
   "tabReport": "Báo cáo",
   "tabAbout": "Giới thiệu",
@@ -133,7 +133,7 @@
   "notificationChannelDescription": "Duy trì hoạt động trong suốt đêm ghi âm",
   "notificationRecordingTitle": "Đang ghi âm giấc ngủ",
   "notificationRecordingText": "Đang ghi âm thanh cả đêm",
-  "recordingWarningNotificationsDenied": "Quyền thông báo bị từ chối; thông báo thường trực sẽ không hiện khi ghi âm. Bản thân việc ghi âm không bị ảnh hưởng, nhưng hệ thống sẽ dễ dừng nó hơn khi giải phóng bộ nhớ. Hãy cho phép thông báo trong «Cài đặt → Ứng dụng → Sleep Secret → Thông báo» và đặt tiết kiệm pin thành «Không hạn chế».",
+  "recordingWarningNotificationsDenied": "Quyền thông báo bị từ chối; thông báo thường trực sẽ không hiện khi ghi âm. Bản thân việc ghi âm không bị ảnh hưởng, nhưng hệ thống sẽ dễ dừng nó hơn khi giải phóng bộ nhớ. Hãy cho phép thông báo trong «Cài đặt → Ứng dụng → PandaSleepMon → Thông báo» và đặt tiết kiệm pin thành «Không hạn chế».",
   "recordingErrorMicDenied": "Chưa có quyền micro nên không thể ghi âm",
   "recordingErrorStreamFailed": "Lỗi luồng âm thanh: {detail}",
   "recordingErrorStartFailed": "Không khởi động được ghi âm: {detail}",
