@@ -210,4 +210,38 @@ void main() {
       expect(formatClock(3725), '62:05');
     });
   });
+
+  group('定时打鼾监测卡片', () {
+    testWidgets('展示默认起止时间，可开关定时区间与每天重复监测', (tester) async {
+      tester.view.physicalSize = const Size(900, 2200);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      final controller = FakeRecordingController();
+      final vm = RecordingViewModel(controller: controller);
+      addTearDown(vm.dispose);
+
+      await tester.pumpWidget(wrap(vm));
+      await tester.pumpAndSettle();
+
+      expect(find.text('定时打鼾监测'), findsOneWidget);
+      // 未开启定时时收起子项，不挤占首屏
+      expect(find.text('每天重复监测'), findsNothing);
+
+      await tester.tap(find.byKey(RecordingKeys.scheduleSwitch));
+      await tester.pumpAndSettle();
+
+      expect(controller.schedule.enabled, isTrue);
+      expect(find.text('23:00'), findsOneWidget);
+      expect(find.text('07:00'), findsOneWidget);
+      expect(find.text('每天重复监测'), findsOneWidget);
+      expect(find.text('每天 23:00 – 07:00 自动开启与结束'), findsOneWidget);
+
+      await tester.tap(find.byKey(RecordingKeys.scheduleRepeatSwitch));
+      await tester.pumpAndSettle();
+
+      expect(controller.schedule.repeatDaily, isFalse);
+      expect(find.text('单次定时：23:00 – 07:00 自动开启与结束'), findsOneWidget);
+    });
+  });
 }

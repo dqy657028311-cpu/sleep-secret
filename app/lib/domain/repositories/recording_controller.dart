@@ -1,3 +1,4 @@
+import '../models/recording_schedule.dart';
 import '../models/recording_session.dart';
 import '../models/recording_state.dart';
 import '../models/sound_event.dart';
@@ -93,6 +94,18 @@ abstract interface class RecordingController {
   int get ambientThresholdPercent;
 
   Future<void> setAmbientThresholdPercent(int percent);
+
+  /// 按时间区间自动监测打鼾的配置（起止时间、开关、是否每天重复）。
+  RecordingSchedule get schedule;
+
+  /// 当前录音是否正处于生效的定时区间内（到结束时间会自动停止）。
+  bool get isScheduledWindowActive;
+
+  /// 加载持久化的定时配置并启动后台调度器（冷启动时调用一次）。
+  Future<void> initializeSchedule();
+
+  /// 更新并持久化定时区间配置，立即刷新定时触发器。
+  Future<void> setSchedule(RecordingSchedule schedule);
 
   /// 开始整夜录音。已在进行中时是空操作。
   ///

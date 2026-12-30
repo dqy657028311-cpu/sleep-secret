@@ -209,6 +209,24 @@ void main() {
 
       expect(trend.single.score, scoreSession(session)!.total.toDouble());
     });
+
+    test('支持按起止自然日区间筛选，且 maxNights 为 null 时不截断整月记录', () {
+      final sessions = [
+        for (var i = 0; i < 35; i++)
+          sess(startedAt: DateTime(2026, 9, 1 + i, 23, 30)),
+      ];
+
+      final trend = buildTrend(
+        sessions,
+        maxNights: null,
+        startDate: DateTime(2026, 9, 6),
+        endDate: DateTime(2026, 10, 5),
+      );
+
+      expect(trend.length, 30);
+      expect(trend.first.night, DateTime(2026, 9, 6, 23, 30));
+      expect(trend.last.night, DateTime(2026, 10, 5, 23, 30));
+    });
   });
 
   group('summarizeTrend', () {

@@ -8,6 +8,7 @@ import 'package:sleep_secret/data/services/session_database.dart';
 import 'package:sleep_secret/domain/analysis/analysis_config.dart';
 import 'package:sleep_secret/domain/analysis/sleep_score.dart';
 import 'package:sleep_secret/domain/analysis/snore_display_filter.dart';
+import 'package:sleep_secret/domain/models/recording_schedule.dart';
 import 'package:sleep_secret/domain/models/recording_session.dart';
 import 'package:sleep_secret/domain/models/recording_state.dart';
 import 'package:sleep_secret/domain/models/sleep_category.dart';
@@ -858,6 +859,161 @@ void main() {
       expect(scoreSession(listed)!.total, scoreSession(detail)!.total);
       expect(listed.events, hasLength(2), reason: '筛选后的事件也要带回来算评分');
       await repo.dispose();
+    });
+  });
+
+  group('按时间区间与每日重复检测打鼾', () {
+    test('每天重复监测：到达开始时间自动开录，到达结束时间自动落库并待命次日', () async {
+      fakeNow = DateTime(2026, 10, 6, 22, 30);
+
+      await repository.setSchedule(const RecordingSchedule(
+        enabled: true,
+        startMinutes: 23 * 60,
+        endMinutes: 7 * 60,
+        repeatDaily: true,
+      ));
+
+      // 22:30 尚未进区间：保持待机但前台保活已就绪
+      expect(repository.state.isRecording, isFalse);
+      expect(foreground.running, isTrue);
+
+      // 推进到 23:00：自动开始打鼾监测
+      fakeNow = DateTime(2026, 10, 6, 23, 0);
+      await repository.checkSchedule();
+      expect(repository.state.isRecording, isTrue);
+      expect(repository.isScheduledWindowActive, isTrue);
+
+      pushSeconds(capture, 4, amplitude: 0.5);
+      await pumpEventQueue();
+
+      // 推进到次日 07:00：自动停止并保存报告，且因为开启了每天重复，定时仍保持开启
+      fakeNow = DateTime(2026, 10, 7, 7, 0);
+      await repository.checkSchedule();
+      expect(repository.state.isRecording, isFalse);
+      expect(repository.schedule.enabled, isTrue, reason: '每天重复开启时次日继续生效');
+
+      final sessions = await repository.listSessions();
+      expect(sessions, hasLength(1));
+      expect(sessions.single.events.first.label, SleepCategory.snore);
+
+      // 次日 23:05 再次自动触发新一晚监测
+      fakeNow = DateTime(2026, 10, 7, 23, 5);
+      await repository.checkSchedule();
+      expect(repository.state.isRecording, isTrue);
+    });
+
+    test('单次监测（不每天重复）：完成一次区间监测后自动关闭定时开关', () async {
+      fakeNow = DateTime(2026, 10, 6, 22, 50);
+
+      await repository.setSchedule(const RecordingSchedule(
+        enabled: true,
+        startMinutes: 23 * 60,
+        endMinutes: 7 * 60,
+        repeatDaily: false,
+      ));
+
+      fakeNow = DateTime(2026, 10, 6, 23, 1);
+      await repository.checkSchedule();
+      expect(repository.state.isRecording, isTrue);
+
+      pushSeconds(capture, 3, amplitude: 0.5);
+      await pumpEventQueue();
+
+      fakeNow = DateTime(2026, 10, 7, 7, 0);
+      await repository.checkSchedule();
+
+      expect(repository.state.isRecording, isFalse);
+      expect(repository.schedule.enabled, isFalse,
+          reason: '单次监测结束后应自动关闭定时');
+      expect(foreground.running, isFalse);
+
+      // 次日同一时间不再自动开录
+      fakeNow = DateTime(2026, 10, 7, 23, 10);
+      await repository.checkSchedule();
+      expect(repository.state.isRecording, isFalse);
+    });
+
+    test('在定时区间内提前手动结束录音，当晚剩余时段不会违背用户意愿自动重启', () async {
+      fakeNow = DateTime(2026, 10, 6, 23, 10);
+
+      await repository.setSchedule(const RecordingSchedule(
+        enabled: true,
+        startMinutes: 23 * 60,
+        endMinutes: 7 * 60,
+        repeatDaily: true,
+      ));
+      // 设在区间内开启时应立即开始监测
+      expect(repository.state.isRecording, isTrue);
+
+      // 用户早上 06:15 提前醒来手动点结束
+      fakeNow = DateTime(2026, 10, 7, 6, 15);
+      await repository.stop();
+      expect(repository.state.isRecording, isFalse);
+
+      // 06:20 调度检查不应把刚停掉的录音重新拉起
+      fakeNow = DateTime(2026, 10, 7, 6, 20);
+      await repository.checkSchedule();
+      expect(repository.state.isRecording, isFalse);
+
+      // 到下一晚 23:00 仍正常恢复每日重复监测
+      fakeNow = DateTime(2026, 10, 7, 23, 0);
+      await repository.checkSchedule();
+      expect(repository.state.isRecording, isTrue);
+    });
+
+    test('麦克风权限被拒时开启定时会回退为关闭并给出权限提示', () async {
+      capture.permissionGranted = false;
+
+      await repository.setSchedule(const RecordingSchedule(
+        enabled: true,
+        startMinutes: 23 * 60,
+        endMinutes: 7 * 60,
+      ));
+
+      expect(repository.schedule.enabled, isFalse);
+      expect(repository.state.error?.kind, RecordingErrorKind.micDenied);
+    });
+
+    test('定时设置持久化：重启实例后时间区间与每日重复配置保持不变', () async {
+      final dir =
+          await Directory.systemTemp.createTemp('sleep_secret_schedule_db');
+      addTearDown(() => dir.delete(recursive: true));
+      final fileDb = SessionDatabase(
+        factory: databaseFactoryFfi,
+        databasePath: '${dir.path}/schedule.db',
+      );
+
+      final first = RecordingRepository(
+        capture: FakeAudioCapture(),
+        analyzer: FakeSleepAnalyzer(),
+        database: fileDb,
+        foregroundService: FakeForegroundServiceController(),
+        config: testConfig,
+        clock: () => DateTime(2026, 10, 6, 20, 0),
+      );
+      await first.setSchedule(const RecordingSchedule(
+        enabled: true,
+        startMinutes: 22 * 60 + 30,
+        endMinutes: 6 * 60 + 45,
+        repeatDaily: false,
+      ));
+      await first.dispose();
+
+      final second = RecordingRepository(
+        capture: FakeAudioCapture(),
+        analyzer: FakeSleepAnalyzer(),
+        database: fileDb,
+        foregroundService: FakeForegroundServiceController(),
+        config: testConfig,
+        clock: () => DateTime(2026, 10, 6, 20, 5),
+      );
+      await second.initializeSchedule();
+
+      expect(second.schedule.enabled, isTrue);
+      expect(second.schedule.formattedStart, '22:30');
+      expect(second.schedule.formattedEnd, '06:45');
+      expect(second.schedule.repeatDaily, isFalse);
+      await second.dispose();
     });
   });
 }

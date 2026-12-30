@@ -129,7 +129,13 @@ class FlutterForegroundServiceController implements ForegroundServiceController 
   Future<void> start({required String title, required String text}) async {
     initialize();
     await _guarded(() async {
-      if (await FlutterForegroundTask.isRunningService) return;
+      if (await FlutterForegroundTask.isRunningService) {
+        await FlutterForegroundTask.updateService(
+          notificationTitle: title,
+          notificationText: text,
+        );
+        return;
+      }
       await FlutterForegroundTask.startService(
         serviceTypes: const [ForegroundServiceTypes.microphone],
         notificationTitle: title,

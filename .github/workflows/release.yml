@@ -10,8 +10,6 @@ name: Release
 # 也就是说：**提交信息必须遵守 Conventional Commits**，否则这个 workflow
 # 永远不会有任何动作——而且不会报错，只是静默地什么都不做。
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 # semantic-release 要创建 tag、GitHub Release、往 main 推版本提交

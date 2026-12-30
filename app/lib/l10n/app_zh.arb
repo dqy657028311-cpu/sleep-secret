@@ -1,6 +1,6 @@
 {
   "@@locale": "zh",
-  "appTitle": "Sleep Secret",
+  "appTitle": "PandaSleepMon",
   "tabSleep": "睡眠",
   "tabReport": "报告",
   "tabAbout": "关于",
@@ -321,7 +321,7 @@
   "notificationChannelDescription": "整夜录音期间保持运行",
   "notificationRecordingTitle": "睡眠录音中",
   "notificationRecordingText": "正在记录整夜声音",
-  "recordingWarningNotificationsDenied": "通知权限被拒绝，录音期间不会显示常驻通知。录音本身不受影响，但系统在后台清理时更容易把它一并杀掉。建议到「设置 → 应用 → Sleep Secret → 通知」里允许通知，并把省电策略改成「无限制」。",
+  "recordingWarningNotificationsDenied": "通知权限被拒绝，录音期间不会显示常驻通知。录音本身不受影响，但系统在后台清理时更容易把它一并杀掉。建议到「设置 → 应用 → PandaSleepMon → 通知」里允许通知，并把省电策略改成「无限制」。",
   "recordingErrorMicDenied": "未获得麦克风权限，无法录音",
   "recordingErrorStreamFailed": "录音流出错：{detail}",
   "@recordingErrorStreamFailed": {
@@ -971,5 +971,68 @@
   "languageVietnamese": "Tiếng Việt",
   "levelApproxNote": "分贝是估算的：手机麦克风没有校准过，误差可能有 ±10 分贝。它适合拿来比较「今晚比昨晚吵」或者「这一声比那一声响」，不适合当作声级计的读数。",
   "categoryDeviceNoise": "设备噪音",
-  "categorySneeze": "喷嚏"
+  "categorySneeze": "喷嚏",
+  "notificationScheduleArmedTitle": "定时监测待命",
+  "notificationScheduleArmedText": "将在 {start} – {end} 自动监测打鼾",
+  "@notificationScheduleArmedText": {
+    "placeholders": {
+      "start": {"type": "String"},
+      "end": {"type": "String"}
+    }
+  },
+  "scheduleTitle": "定时打鼾监测",
+  "scheduleSubtitleOff": "按设定的时间区间自动开启与结束监测",
+  "scheduleSubtitleArmedDaily": "每天 {start} – {end} 自动开启与结束",
+  "@scheduleSubtitleArmedDaily": {
+    "placeholders": {
+      "start": {"type": "String"},
+      "end": {"type": "String"}
+    }
+  },
+  "scheduleSubtitleArmedOnce": "单次定时：{start} – {end} 自动开启与结束",
+  "@scheduleSubtitleArmedOnce": {
+    "placeholders": {
+      "start": {"type": "String"},
+      "end": {"type": "String"}
+    }
+  },
+  "scheduleSubtitleActive": "当前在定时区间内，将于 {end} 自动结束",
+  "@scheduleSubtitleActive": {
+    "placeholders": {
+      "end": {"type": "String"}
+    }
+  },
+  "scheduleEnableTitle": "按时间区间检测打鼾",
+  "scheduleEnableSubtitle": "到点自动开始录音识别鼾声，区间结束自动保存报告",
+  "scheduleStartLabel": "开始时间",
+  "scheduleEndLabel": "结束时间",
+  "scheduleSpanCrossDay": "跨次日 · 共 {duration}",
+  "@scheduleSpanCrossDay": {
+    "placeholders": {
+      "duration": {"type": "String"}
+    }
+  },
+  "scheduleSpanSameDay": "当日 · 共 {duration}",
+  "@scheduleSpanSameDay": {
+    "placeholders": {
+      "duration": {"type": "String"}
+    }
+  },
+  "scheduleSameTimeError": "开始时间与结束时间不能相同",
+  "scheduleRepeatTitle": "每天重复监测",
+  "scheduleRepeatOnSubtitle": "每天在该时间区间自动循环监测",
+  "scheduleRepeatOffSubtitle": "仅监测下一次时间区间，结束后自动关闭定时",
+  "trendRange7d": "近7天",
+  "trendRange1m": "近1个月",
+  "trendRange3m": "近3个月",
+  "trendRangeAll": "全部",
+  "trendRangeCustom": "自定义区间",
+  "trendRangeEmpty": "当前日期区间内没有可计分的睡眠报告，可切换上方日期范围查看。",
+  "trendSubtitleCustomRange": "所选区间共 {nights} 晚，虚线是你的平均分 {average}",
+  "@trendSubtitleCustomRange": {
+    "placeholders": {
+      "nights": {"type": "int"},
+      "average": {"type": "String"}
+    }
+  }
 }

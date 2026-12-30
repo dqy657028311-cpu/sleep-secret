@@ -36,13 +36,20 @@ RecordingSession night({
 int scoreOf(RecordingSession s) => scoreSession(s)!.total;
 
 void main() {
-  Future<void> pump(WidgetTester tester, List<RecordingSession> sessions) async {
+  Future<void> pump(
+    WidgetTester tester,
+    List<RecordingSession> sessions, {
+    DateTime? referenceDate,
+  }) async {
     tester.view.physicalSize = const Size(900, 2400);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(localizedApp(
       home: Scaffold(body: SingleChildScrollView(
-        child: TrendCard(sessions: sessions),
+        child: TrendCard(
+          sessions: sessions,
+          referenceDate: referenceDate ?? DateTime(2026, 10, 6),
+        ),
       )),
     ));
     await tester.pumpAndSettle();
@@ -152,6 +159,56 @@ void main() {
       ]);
 
       expect(find.byType(TrendChart), findsNothing);
+    });
+  });
+
+  group('日期区间筛选（默认最近一个月）', () {
+    testWidgets('默认仅展示最近一个月的报告，切换「全部」或「近7天」同步刷新统计', (tester) async {
+      final oldAug1 = night(startedAt: DateTime(2026, 8, 1, 23), snoreIndex: 30);
+      final oldAug10 = night(startedAt: DateTime(2026, 8, 10, 23), snoreIndex: 28);
+      final sep20 = night(startedAt: DateTime(2026, 9, 20, 23), snoreIndex: 18);
+      final oct3 = night(startedAt: DateTime(2026, 10, 3, 23), snoreIndex: 12);
+      final oct6 = night(startedAt: DateTime(2026, 10, 6, 23), snoreIndex: 6);
+
+      await pump(
+        tester,
+        [oldAug1, oldAug10, sep20, oct3, oct6],
+        referenceDate: DateTime(2026, 10, 6),
+      );
+
+      // 默认「近1个月」（2026/09/06 – 2026/10/06）：只纳入 9/20、10/3、10/6 共 3 晚
+      expect(find.textContaining('最近 3 晚'), findsOneWidget);
+      expect(find.text('2026/09/06 – 2026/10/06'), findsOneWidget);
+
+      // 切到「近7天」（2026/09/30 – 2026/10/06）：只剩 10/3、10/6 共 2 晚
+      await tester.tap(find.byKey(TrendKeys.presetChip(TrendRangePreset.last7Days)));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('最近 2 晚'), findsOneWidget);
+
+      // 切到「全部」：纳入全部 5 晚
+      await tester.tap(find.byKey(TrendKeys.presetChip(TrendRangePreset.all)));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('最近 5 晚'), findsOneWidget);
+    });
+
+    testWidgets('所选区间内无记录时保留筛选栏并给出空区间提示', (tester) async {
+      final oldAug1 = night(startedAt: DateTime(2026, 8, 1, 23), snoreIndex: 20);
+      final oldAug5 = night(startedAt: DateTime(2026, 8, 5, 23), snoreIndex: 10);
+
+      await pump(
+        tester,
+        [oldAug1, oldAug5],
+        referenceDate: DateTime(2026, 10, 6),
+      );
+
+      // 默认近1个月没有 8 月份的记录，但卡片与筛选按钮仍在，可一键切到「全部」
+      expect(find.text('评分趋势'), findsOneWidget);
+      expect(find.textContaining('当前日期区间内没有可计分的睡眠报告'), findsOneWidget);
+
+      await tester.tap(find.byKey(TrendKeys.presetChip(TrendRangePreset.all)));
+      await tester.pumpAndSettle();
+      expect(find.byType(TrendChart), findsOneWidget);
+      expect(find.textContaining('最近 2 晚'), findsOneWidget);
     });
   });
 

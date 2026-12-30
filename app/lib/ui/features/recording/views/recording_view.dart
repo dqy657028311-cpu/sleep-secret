@@ -7,6 +7,7 @@ import '../../../core/l10n/domain_text.dart';
 import '../../../core/l10n/l10n_context.dart';
 
 import '../../../core/theme.dart';
+import '../../../core/widgets/score_gauge.dart' show formatSpan;
 import '../../../core/widgets/section_card.dart';
 import '../view_models/recording_view_model.dart';
 
@@ -18,6 +19,22 @@ abstract final class RecordingKeys {
   /// 测试按图标定位。换成自绘的月亮之后**那套 finder 全断了**——
   /// 而这只是换了个长相，不该让测试跟着改。按 key 找就不会。
   static const ValueKey<String> heroButton = ValueKey('recording-hero-button');
+
+  /// 定时区间检测总开关。
+  static const ValueKey<String> scheduleSwitch =
+      ValueKey('recording-schedule-switch');
+
+  /// 每天重复监测开关。
+  static const ValueKey<String> scheduleRepeatSwitch =
+      ValueKey('recording-schedule-repeat-switch');
+
+  /// 定时开始时间按钮。
+  static const ValueKey<String> scheduleStartButton =
+      ValueKey('recording-schedule-start');
+
+  /// 定时结束时间按钮。
+  static const ValueKey<String> scheduleEndButton =
+      ValueKey('recording-schedule-end');
 }
 
 /// 录音页。
@@ -55,6 +72,8 @@ class RecordingView extends StatelessWidget {
               const SizedBox(height: 16),
               _LiveStatsCard(viewModel: viewModel),
             ],
+            const SizedBox(height: 16),
+            _ScheduleCard(viewModel: viewModel),
             const SizedBox(height: 16),
             const _HowItWorksCard(),
           ],
@@ -523,6 +542,232 @@ class _HowItWorksCard extends StatelessWidget {
               ),
             ),
         ],
+      ),
+    );
+  }
+}
+
+/// 按时间区间自动监测打鼾的设置卡片。
+///
+/// 支持设定开始时间、结束时间（含跨零点区间，如 23:00 – 07:00），
+/// 以及选择「每天重复监测」或「仅单次监测」。
+class _ScheduleCard extends StatelessWidget {
+  const _ScheduleCard({required this.viewModel});
+
+  final RecordingViewModel viewModel;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final schedule = viewModel.schedule;
+    final l10n = context.l10n;
+
+    final String subtitle;
+    if (!schedule.enabled) {
+      subtitle = l10n.scheduleSubtitleOff;
+    } else if (viewModel.isScheduledWindowActive) {
+      subtitle = l10n.scheduleSubtitleActive(schedule.formattedEnd);
+    } else if (schedule.repeatDaily) {
+      subtitle = l10n.scheduleSubtitleArmedDaily(
+        schedule.formattedStart,
+        schedule.formattedEnd,
+      );
+    } else {
+      subtitle = l10n.scheduleSubtitleArmedOnce(
+        schedule.formattedStart,
+        schedule.formattedEnd,
+      );
+    }
+
+    final durationText =
+        formatSpan(schedule.windowDuration.inSeconds.toDouble());
+    final spanText = schedule.spansMidnight
+        ? l10n.scheduleSpanCrossDay(durationText)
+        : l10n.scheduleSpanSameDay(durationText);
+
+    return SectionCard(
+      title: l10n.scheduleTitle,
+      subtitle: subtitle,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SwitchListTile(
+            key: RecordingKeys.scheduleSwitch,
+            contentPadding: EdgeInsets.zero,
+            value: schedule.enabled,
+            onChanged: (enabled) => viewModel.setScheduleEnabled(enabled),
+            title: Text(
+              l10n.scheduleEnableTitle,
+              style: theme.textTheme.bodyMedium,
+            ),
+            subtitle: Text(
+              l10n.scheduleEnableSubtitle,
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: AppColors.textDim,
+              ),
+            ),
+          ),
+          // 未开启定时时收起子项，保证首屏同时完整露出录音按钮与使用说明
+          if (schedule.enabled) ...[
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Expanded(
+                  child: _TimeSlotButton(
+                    key: RecordingKeys.scheduleStartButton,
+                    label: l10n.scheduleStartLabel,
+                    timeText: schedule.formattedStart,
+                    active: true,
+                    onTap: () => _pickTime(
+                      context,
+                      initialMinutes: schedule.startMinutes,
+                      isStart: true,
+                    ),
+                  ),
+                ),
+                const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 10),
+                  child: Icon(
+                    Icons.arrow_forward,
+                    size: 16,
+                    color: AppColors.textDim,
+                  ),
+                ),
+                Expanded(
+                  child: _TimeSlotButton(
+                    key: RecordingKeys.scheduleEndButton,
+                    label: l10n.scheduleEndLabel,
+                    timeText: schedule.formattedEnd,
+                    active: true,
+                    onTap: () => _pickTime(
+                      context,
+                      initialMinutes: schedule.endMinutes,
+                      isStart: false,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(
+              spanText,
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: AppColors.accent,
+              ),
+            ),
+            const SizedBox(height: 8),
+            const Divider(height: 1),
+            SwitchListTile(
+              key: RecordingKeys.scheduleRepeatSwitch,
+              contentPadding: EdgeInsets.zero,
+              value: schedule.repeatDaily,
+              onChanged: (repeat) => viewModel.setScheduleRepeatDaily(repeat),
+              title: Text(
+                l10n.scheduleRepeatTitle,
+                style: theme.textTheme.bodyMedium,
+              ),
+              subtitle: Text(
+                schedule.repeatDaily
+                    ? l10n.scheduleRepeatOnSubtitle
+                    : l10n.scheduleRepeatOffSubtitle,
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: AppColors.textDim,
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Future<void> _pickTime(
+    BuildContext context, {
+    required int initialMinutes,
+    required bool isStart,
+  }) async {
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay(
+        hour: (initialMinutes ~/ 60) % 24,
+        minute: initialMinutes % 60,
+      ),
+    );
+    if (picked == null || !context.mounted) return;
+
+    final nextMinutes = picked.hour * 60 + picked.minute;
+    final current = viewModel.schedule;
+    final otherMinutes = isStart ? current.endMinutes : current.startMinutes;
+    if (nextMinutes == otherMinutes) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(context.l10n.scheduleSameTimeError)),
+      );
+      return;
+    }
+
+    await viewModel.setScheduleTimes(
+      startMinutes: isStart ? nextMinutes : null,
+      endMinutes: isStart ? null : nextMinutes,
+    );
+  }
+}
+
+class _TimeSlotButton extends StatelessWidget {
+  const _TimeSlotButton({
+    super.key,
+    required this.label,
+    required this.timeText,
+    required this.active,
+    required this.onTap,
+  });
+
+  final String label;
+  final String timeText;
+  final bool active;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Material(
+      color: AppColors.surfaceHigh,
+      borderRadius: BorderRadius.circular(10),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(10),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                label,
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: AppColors.textDim,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    timeText,
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: active ? Colors.white : AppColors.textDim,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                  Icon(
+                    Icons.schedule,
+                    size: 16,
+                    color: active ? AppColors.accent : AppColors.textDim,
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

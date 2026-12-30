@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:sleep_secret/domain/models/recording_schedule.dart';
 import 'package:sleep_secret/domain/models/recording_session.dart';
 import 'package:sleep_secret/domain/models/recording_state.dart';
 import 'package:sleep_secret/domain/models/sound_event.dart';
@@ -38,6 +39,9 @@ class FakeRecordingController implements RecordingController {
   int vadDb = 54;
   int snorePercent = kSnoreThresholdPercentDefault;
   int ambientPercent = 0;
+  RecordingSchedule scheduleValue = const RecordingSchedule();
+  bool scheduledWindowActive = false;
+  int initializeScheduleCount = 0;
 
   /// 让 listSessions 挂起，用来观察"加载中"的界面。
   Completer<void>? blockList;
@@ -133,6 +137,24 @@ class FakeRecordingController implements RecordingController {
   @override
   Future<void> setVadThresholdDb(int db) async {
     vadDb = db;
+  }
+
+  @override
+  RecordingSchedule get schedule => scheduleValue;
+
+  @override
+  bool get isScheduledWindowActive =>
+      scheduleValue.enabled && _state.isRecording && scheduledWindowActive;
+
+  @override
+  Future<void> initializeSchedule() async {
+    initializeScheduleCount++;
+  }
+
+  @override
+  Future<void> setSchedule(RecordingSchedule next) async {
+    if (next.enabled && !next.isValidRange) return;
+    scheduleValue = next;
   }
 
   @override
